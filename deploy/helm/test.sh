@@ -87,6 +87,18 @@ assert_lacks "no generated pg password with external DB" 'POSTGRES_PASSWORD: ' "
 assert_has   "external pg password from values"   'POSTGRES_PASSWORD: ' "${BASE[@]}" "${EXT[@]}" --set secrets.postgresPassword=s3cret
 assert_has   "sslmode passed through"             'POSTGRES_SSL_MODE: "require"' "${BASE[@]}" "${EXT[@]}" --set postgres.sslMode=require
 
+    # --- Task 4: mailhog and seeds --------------------------------------------
+assert_lacks "no mailhog by default"        'mailhog/mailhog' "${BASE[@]}"
+assert_has   "mailhog when enabled"         'image: "mailhog/mailhog:v1\.0\.1"' "${BASE[@]}" --set mailhog.enabled=true
+assert_has   "SMTP_HOST points at mailhog"  'SMTP_HOST: "rel-ecommerce-mailhog:1025"' "${BASE[@]}" --set mailhog.enabled=true
+assert_has   "explicit smtp.host wins"      'SMTP_HOST: "smtp.example.com:587"' "${BASE[@]}" --set mailhog.enabled=true --set smtp.host=smtp.example.com:587
+assert_lacks "no SMTP_HOST by default"      'SMTP_HOST' "${BASE[@]}"
+assert_lacks "no seeds job by default"      '^kind: Job' "${BASE[@]}"
+assert_has   "seeds job when enabled"       '^kind: Job' "${BASE[@]}" --set seeds.enabled=true
+assert_has   "seeds job is a post-install hook" 'helm.sh/hook": post-install|helm.sh/hook: post-install' "${BASE[@]}" --set seeds.enabled=true
+assert_has   "seeds job runs the seeds command" '- seeds' "${BASE[@]}" --set seeds.enabled=true
+assert_has   "seeds job uses the cli image" 'ecommerce-cli:0\.1\.1' "${BASE[@]}" --set seeds.enabled=true
+
 echo
 if [ "$FAILS" -ne 0 ]; then echo "$FAILS test(s) failed"; exit 1; fi
 echo "all tests passed"

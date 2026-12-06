@@ -1,0 +1,31 @@
+{{- if .Values.seeds.enabled }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "ecommerce.fullname" . }}-seeds
+  labels:
+    {{- include "ecommerce.labels" (dict "ctx" . "component" "seeds") | nindent 4 }}
+  annotations:
+    "helm.sh/hook": post-install
+    "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
+spec:
+  backoffLimit: 10 # migrations may still be running on first start; retry
+  template:
+    metadata:
+      labels:
+        {{- include "ecommerce.selectorLabels" (dict "ctx" . "component" "seeds") | nindent 8 }}
+    spec:
+      restartPolicy: OnFailure
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: seeds
+          image: {{ include "ecommerce.cliImage" . | quote }}
+          imagePullPolicy: {{ .Values.seeds.image.pullPolicy }}
+          args:
+            - seeds
+          envFrom:
+            {{- include "ecommerce.envFrom" . | nindent 12 }}
+{{- end }}
