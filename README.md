@@ -145,6 +145,19 @@ docker-compose up
 
 You'll have to wait some time to download all dependencies and build everything but after it, everything should be up and running.
 
+## Kubernetes (Helm)
+
+A Helm chart lives in [`deploy/helm/ecommerce`](deploy/helm/ecommerce) and is published to GHCR on every release:
+
+```bash
+helm install shop oci://ghcr.io/gbkielbasa/charts/ecommerce \
+  --set config.baseURL=http://localhost:8080 \
+  --set seeds.enabled=true --set mailhog.enabled=true
+kubectl port-forward svc/shop-ecommerce 8080:80
+```
+
+See the [chart README](deploy/helm/ecommerce/README.md) for production settings.
+
 ### Demo Mode
 
 You can run GoCommerce in interactive **Demo Mode** by setting the environment variable:
