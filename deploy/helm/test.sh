@@ -56,6 +56,24 @@ assert_has   "migrations image defaults to appVersion" 'ecommerce-migrations:0\.
 assert_has   "Service renders"                       '^kind: Service' "${BASE[@]}"
 assert_has   "ServiceAccount renders"                '^kind: ServiceAccount' "${BASE[@]}"
 
+    # --- Task 2: ingress and uploads -----------------------------------------
+TLS=(--set ingress.enabled=true --set 'ingress.tls[0].secretName=shop-tls' --set 'ingress.tls[0].hosts[0]=shop.example.com')
+assert_lacks "no Ingress by default"            '^kind: Ingress' "${BASE[@]}"
+assert_has   "Ingress when enabled"             '^kind: Ingress' "${BASE[@]}" --set ingress.enabled=true
+assert_has   "Ingress host rendered"            'host: "shop.example.com"' "${BASE[@]}" --set ingress.enabled=true
+assert_has   "Ingress TLS secret"               'secretName: shop-tls' "${BASE[@]}" "${TLS[@]}"
+assert_has   "COOKIE_SECURE true with TLS"      'COOKIE_SECURE: "true"' "${BASE[@]}" "${TLS[@]}"
+assert_has   "explicit cookieSecure=false wins" 'COOKIE_SECURE: "false"' "${BASE[@]}" "${TLS[@]}" --set config.cookieSecure=false
+assert_has   "uploads PVC by default"           '^kind: PersistentVolumeClaim' "${BASE[@]}"
+assert_has   "seed-images initContainer"        'name: seed-images' "${BASE[@]}"
+assert_has   "Recreate strategy with RWO PVC"   'type: Recreate' "${BASE[@]}"
+assert_lacks "no PVC when persistence off"      '^kind: PersistentVolumeClaim' "${BASE[@]}" --set storage.persistence.enabled=false
+assert_lacks "no seed-images when persistence off" 'seed-images' "${BASE[@]}" --set storage.persistence.enabled=false
+assert_lacks "no PVC with s3 backend"           '^kind: PersistentVolumeClaim' "${BASE[@]}" --set storage.backend=s3 --set storage.s3.bucket=b
+assert_lacks "no PVC with existingClaim"        '^kind: PersistentVolumeClaim' "${BASE[@]}" --set storage.persistence.existingClaim=mine
+assert_has   "existingClaim is mounted"         'claimName: mine' "${BASE[@]}" --set storage.persistence.existingClaim=mine
+assert_has   "S3 env rendered"                  'STORAGE_S3_BUCKET: "b"' "${BASE[@]}" --set storage.backend=s3 --set storage.s3.bucket=b
+
 echo
 if [ "$FAILS" -ne 0 ]; then echo "$FAILS test(s) failed"; exit 1; fi
 echo "all tests passed"

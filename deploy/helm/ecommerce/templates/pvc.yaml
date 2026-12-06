@@ -1,0 +1,17 @@
+{{- if and (include "ecommerce.persistUploads" .) (not .Values.storage.persistence.existingClaim) }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "ecommerce.uploadsClaimName" . }}
+  labels:
+    {{- include "ecommerce.labels" (dict "ctx" . "component" "web") | nindent 4 }}
+spec:
+  accessModes:
+    - {{ .Values.storage.persistence.accessMode }}
+  {{- with .Values.storage.persistence.storageClass }}
+  storageClassName: {{ . | quote }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ .Values.storage.persistence.size }}
+{{- end }}
