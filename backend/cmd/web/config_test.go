@@ -81,6 +81,32 @@ func TestPaymentGatewayConfig_Defaults(t *testing.T) {
 	is.Equal(cfg.StripePublishableKey, "")
 }
 
+func TestConfig_S3AndPProfEnvNames(t *testing.T) {
+	is := is.New(t)
+
+	t.Setenv("STORAGE_S3_BUCKET", "my-bucket")
+	t.Setenv("STORAGE_S3_REGION", "eu-west-1")
+	t.Setenv("STORAGE_S3_ENDPOINT", "https://s3.example.com")
+	t.Setenv("STORAGE_S3_ACCESS_KEY", "AKIAIOSFODNN7EXAMPLE")
+	t.Setenv("STORAGE_S3_SECRET_KEY", "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY")
+	t.Setenv("STORAGE_S3_CDN_URL", "https://cdn.example.com")
+	t.Setenv("STORAGE_S3_FORCE_PATH_STYLE", "true")
+	t.Setenv("PPROF_ENABLED", "true")
+
+	var cfg config
+	err := conf.Parse([]string{}, "", &cfg)
+	is.NoErr(err)
+
+	is.Equal(cfg.S3Bucket, "my-bucket")
+	is.Equal(cfg.S3Region, "eu-west-1")
+	is.Equal(cfg.S3Endpoint, "https://s3.example.com")
+	is.Equal(cfg.S3AccessKey, "AKIAIOSFODNN7EXAMPLE")
+	is.Equal(cfg.S3SecretKey, "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY")
+	is.Equal(cfg.S3CDNURL, "https://cdn.example.com")
+	is.Equal(cfg.S3ForcePathStyle, true)
+	is.Equal(cfg.PProfEnabled, true)
+}
+
 func TestConfig_AppDemo(t *testing.T) {
 	is := is.New(t)
 
