@@ -74,6 +74,19 @@ assert_lacks "no PVC with existingClaim"        '^kind: PersistentVolumeClaim' "
 assert_has   "existingClaim is mounted"         'claimName: mine' "${BASE[@]}" --set storage.persistence.existingClaim=mine
 assert_has   "S3 env rendered"                  'STORAGE_S3_BUCKET: "b"' "${BASE[@]}" --set storage.backend=s3 --set storage.s3.bucket=b
 
+# --- Task 3: bundled Postgres ---------------------------------------------
+EXT=(--set bundledPostgres.enabled=false --set postgres.host=db.example.com)
+assert_has   "StatefulSet by default"             '^kind: StatefulSet' "${BASE[@]}"
+assert_has   "POSTGRES_HOST is the bundled svc"   'POSTGRES_HOST: "rel-ecommerce-postgres"' "${BASE[@]}"
+assert_has   "bundled password generated"         'POSTGRES_PASSWORD: ' "${BASE[@]}"
+assert_has   "bundled data volume claim"          'volumeClaimTemplates' "${BASE[@]}"
+assert_lacks "no claim template without persistence" 'volumeClaimTemplates' "${BASE[@]}" --set bundledPostgres.persistence.enabled=false
+assert_lacks "no StatefulSet with external DB"    '^kind: StatefulSet' "${BASE[@]}" "${EXT[@]}"
+assert_has   "POSTGRES_HOST is the external host" 'POSTGRES_HOST: "db.example.com"' "${BASE[@]}" "${EXT[@]}"
+assert_lacks "no generated pg password with external DB" 'POSTGRES_PASSWORD: ' "${BASE[@]}" "${EXT[@]}"
+assert_has   "external pg password from values"   'POSTGRES_PASSWORD: ' "${BASE[@]}" "${EXT[@]}" --set secrets.postgresPassword=s3cret
+assert_has   "sslmode passed through"             'POSTGRES_SSL_MODE: "require"' "${BASE[@]}" "${EXT[@]}" --set postgres.sslMode=require
+
 echo
 if [ "$FAILS" -ne 0 ]; then echo "$FAILS test(s) failed"; exit 1; fi
 echo "all tests passed"
