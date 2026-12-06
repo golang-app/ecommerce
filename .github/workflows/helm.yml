@@ -1,0 +1,58 @@
+name: Helm chart
+
+on:
+  pull_request:
+    paths:
+      - "deploy/helm/**"
+      - ".github/workflows/helm.yml"
+  push:
+    branches: [master]
+    paths:
+      - "deploy/helm/**"
+  release:
+    types: [published]
+
+jobs:
+  test:
+    name: Lint and render
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: azure/setup-helm@v4
+
+      - name: Install kubeconform
+        run: |
+          curl -sSL https://github.com/yannh/kubeconform/releases/download/v0.6.7/kubeconform-linux-amd64.tar.gz \
+            | tar -xz -C /usr/local/bin kubeconform
+
+      - name: helm lint
+        run: helm lint deploy/helm/ecommerce --set config.baseURL=http://localhost:8080
+
+      - name: Render tests
+        run: deploy/helm/test.sh
+
+  publish:
+    name: Publish chart to GHCR
+    if: github.event_name == 'release'
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: azure/setup-helm@v4
+
+      - name: Log in to GHCR
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | helm registry login ghcr.io --username "${{ github.actor }}" --password-stdin
+
+      - name: Package and push
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          VERSION="${TAG#v}"
+          helm package deploy/helm/ecommerce --version "$VERSION" --app-version "$VERSION"
+          helm push "ecommerce-${VERSION}.tgz" "oci://ghcr.io/${OWNER,,}/charts"

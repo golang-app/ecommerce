@@ -118,6 +118,27 @@ assert_fails "schema rejects bad gateway"       'payment.gateway' "${BASE[@]}" -
 assert_has   "schema accepts cookieSecure true"  'COOKIE_SECURE: "true"' "${BASE[@]}" --set config.cookieSecure=true
 assert_has   "schema accepts cookieSecure false" 'COOKIE_SECURE: "false"' "${BASE[@]}" --set config.cookieSecure=false
 
+    # --- Schema validation of rendered manifests (when kubeconform is available) ---
+if command -v kubeconform >/dev/null 2>&1; then
+  SCENARIOS=(
+    "default|${BASE[*]}"
+    "external-db-s3|${BASE[*]} --set bundledPostgres.enabled=false --set postgres.host=db --set storage.backend=s3 --set storage.s3.bucket=b"
+    "ingress-tls|${BASE[*]} --set ingress.enabled=true --set ingress.tls[0].secretName=t --set ingress.tls[0].hosts[0]=shop.example.com"
+    "everything|${BASE[*]} --set mailhog.enabled=true --set seeds.enabled=true --set ingress.enabled=true"
+  )
+  for s in "${SCENARIOS[@]}"; do
+    name=${s%%|*}; args=${s#*|}
+    # shellcheck disable=SC2086
+    if helm template rel "$CHART" $args | kubeconform -strict -summary -ignore-missing-schemas >/dev/null; then
+      pass "kubeconform: $name"
+    else
+      fail "kubeconform: $name"
+    fi
+  done
+else
+  echo "skip - kubeconform not installed"
+fi
+
 echo
 if [ "$FAILS" -ne 0 ]; then echo "$FAILS test(s) failed"; exit 1; fi
 echo "all tests passed"
