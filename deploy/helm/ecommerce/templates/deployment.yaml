@@ -1,0 +1,119 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "ecommerce.fullname" . }}
+  labels:
+    {{- include "ecommerce.labels" (dict "ctx" . "component" "web") | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  {{- if and (include "ecommerce.persistUploads" .) (eq .Values.storage.persistence.accessMode "ReadWriteOnce") }}
+  strategy:
+    type: Recreate # a ReadWriteOnce volume cannot be attached by old and new pod at once
+  {{- end }}
+  selector:
+    matchLabels:
+      {{- include "ecommerce.selectorLabels" (dict "ctx" . "component" "web") | nindent 6 }}
+  template:
+    metadata:
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+        checksum/secret-values: {{ toYaml .Values.secrets | sha256sum }}
+        {{- with .Values.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      labels:
+        {{- include "ecommerce.selectorLabels" (dict "ctx" . "component" "web") | nindent 8 }}
+    spec:
+      serviceAccountName: {{ include "ecommerce.serviceAccountName" . }}
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      initContainers:
+        - name: migrate
+          image: {{ include "ecommerce.migrationsImage" . | quote }}
+          imagePullPolicy: {{ .Values.migrations.image.pullPolicy }}
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              set -eu
+              # golang-migrate needs a URL; percent-encode every byte of user/password.
+              enc() { printf '%s' "$1" | od -An -tx1 | tr -d ' \n' | sed 's/../%&/g'; }
+              U=`enc "$POSTGRES_USER"`
+              P=`enc "${POSTGRES_PASSWORD:-}"`
+              exec migrate -path /migrations \
+                -database "postgres://${U}:${P}@${POSTGRES_HOST}:${POSTGRES_PORT}/${POSTGRES_DB}?sslmode=${POSTGRES_SSL_MODE}" \
+                up
+          envFrom:
+            {{- include "ecommerce.envFrom" . | nindent 12 }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          {{- with .Values.migrations.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+        {{- if include "ecommerce.persistUploads" . }}
+        # A volume mounted at /uploads hides the seed images baked into the
+        # image, so copy them onto the volume first.
+        - name: seed-images
+          image: {{ include "ecommerce.image" . | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: ["/bin/sh", "-c", "mkdir -p /target/seeds && cp -Rf /uploads/seeds/. /target/seeds/"]
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          volumeMounts:
+            - name: uploads
+              mountPath: /target
+        {{- end }}
+      containers:
+        - name: web
+          image: {{ include "ecommerce.image" . | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.config.serverPort | int }}
+          envFrom:
+            {{- include "ecommerce.envFrom" . | nindent 12 }}
+          livenessProbe:
+            httpGet:
+              path: /healthyz
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          {{- with .Values.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- if include "ecommerce.persistUploads" . }}
+          volumeMounts:
+            - name: uploads
+              mountPath: /uploads
+          {{- end }}
+      {{- if include "ecommerce.persistUploads" . }}
+      volumes:
+        - name: uploads
+          persistentVolumeClaim:
+            claimName: {{ include "ecommerce.uploadsClaimName" . }}
+      {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

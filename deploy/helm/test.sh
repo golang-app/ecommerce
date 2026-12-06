@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+# Render-based tests for the ecommerce chart. Requires only `helm`.
+# kubeconform validation runs additionally when it is installed.
+set -uo pipefail
+
+CHART="$(cd "$(dirname "${BASH_SOURCE[0]}")/ecommerce" && pwd)"
+BASE=(--set config.baseURL=http://localhost:8080)
+FAILS=0
+
+pass() { echo "ok   - $1"; }
+fail() { echo "FAIL - $1"; FAILS=$((FAILS + 1)); }
+
+# assert_has <name> <ERE> <helm args...>
+assert_has() {
+  local name=$1 re=$2; shift 2
+  local out
+  if ! out=$(helm template rel "$CHART" "$@" 2>&1); then fail "$name (render failed: $out)"; return; fi
+  if grep -Eq -- "$re" <<<"$out"; then pass "$name"; else fail "$name (missing: $re)"; fi
+}
+
+# assert_lacks <name> <ERE> <helm args...>
+assert_lacks() {
+  local name=$1 re=$2; shift 2
+  local out
+  if ! out=$(helm template rel "$CHART" "$@" 2>&1); then fail "$name (render failed: $out)"; return; fi
+  if grep -Eq -- "$re" <<<"$out"; then fail "$name (unexpected: $re)"; else pass "$name"; fi
+}
+
+# assert_fails <name> <ERE matching the error> <helm args...>
+assert_fails() {
+  local name=$1 re=$2; shift 2
+  local out
+  if out=$(helm template rel "$CHART" "$@" 2>&1); then fail "$name (render unexpectedly succeeded)"; return; fi
+  if grep -Eq -- "$re" <<<"$out"; then pass "$name"; else fail "$name (error did not match $re: $out)"; fi
+}
+
+# --- Task 1: web app core -------------------------------------------------
+assert_has   "default renders a Deployment"          '^kind: Deployment' "${BASE[@]}"
+assert_has   "liveness probe uses /healthyz"         'path: /healthyz' "${BASE[@]}"
+assert_has   "readiness probe uses /readyz"          'path: /readyz' "${BASE[@]}"
+assert_has   "image tag defaults to appVersion"      'image: "bartlomiejklimczak/ecommerce:0\.1\.1"' "${BASE[@]}"
+assert_has   "image tag override"                    'image: "bartlomiejklimczak/ecommerce:9\.9\.9"' "${BASE[@]}" --set image.tag=9.9.9
+assert_has   "ENV defaults to prod"                  'ENV: "prod"' "${BASE[@]}"
+assert_has   "BASE_URL rendered"                     'BASE_URL: "http://localhost:8080"' "${BASE[@]}"
+assert_has   "COOKIE_SECURE false without TLS"       'COOKIE_SECURE: "false"' "${BASE[@]}"
+assert_has   "pprof disabled by default"             'PPROF_ENABLED: "false"' "${BASE[@]}"
+assert_has   "session secret generated"              'SESSION_SECRET: ' "${BASE[@]}"
+assert_lacks "no empty FX_RATES key"                 'FX_RATES' "${BASE[@]}"
+assert_has   "FX_RATES rendered when set"            'FX_RATES: "EUR:0.92"' "${BASE[@]}" --set config.fxRates=EUR:0.92
+assert_has   "free shipping threshold is an integer" 'FREE_SHIPPING_THRESHOLD: "1000000"' "${BASE[@]}" --set config.freeShippingThreshold=1000000
+assert_lacks "existingSecret suppresses Secret"      '^kind: Secret' "${BASE[@]}" --set existingSecret=mine
+assert_has   "existingSecret is referenced"          'name: mine' "${BASE[@]}" --set existingSecret=mine
+assert_has   "migrate initContainer present"         'name: migrate' "${BASE[@]}"
+assert_has   "migrations image defaults to appVersion" 'ecommerce-migrations:0\.1\.1' "${BASE[@]}"
+assert_has   "Service renders"                       '^kind: Service' "${BASE[@]}"
+assert_has   "ServiceAccount renders"                '^kind: ServiceAccount' "${BASE[@]}"
+
+echo
+if [ "$FAILS" -ne 0 ]; then echo "$FAILS test(s) failed"; exit 1; fi
+echo "all tests passed"

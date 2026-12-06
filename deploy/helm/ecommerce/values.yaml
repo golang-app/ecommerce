@@ -1,0 +1,152 @@
+nameOverride: ""
+fullnameOverride: ""
+
+replicaCount: 1
+
+image:
+  repository: bartlomiejklimczak/ecommerce
+  tag: "" # defaults to .Chart.AppVersion
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+serviceAccount:
+  create: true
+  name: ""
+  annotations: {}
+
+podAnnotations: {}
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 10001
+  fsGroup: 10001
+securityContext:
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop: [ALL]
+resources: {}
+nodeSelector: {}
+tolerations: []
+affinity: {}
+
+service:
+  type: ClusterIP
+  port: 80
+
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  hosts:
+    - host: shop.example.com
+      paths:
+        - path: /
+          pathType: Prefix
+  tls: []
+  #  - secretName: shop-tls
+  #    hosts: [shop.example.com]
+
+# Name of a pre-existing Secret holding the keys listed in `secrets` below
+# (SESSION_SECRET, POSTGRES_PASSWORD, SMTP_PASSWORD, STRIPE_SECRET_KEY,
+# STRIPE_WEBHOOK_SECRET, STORAGE_S3_ACCESS_KEY, STORAGE_S3_SECRET_KEY).
+# When set, the chart does not create its own Secret.
+existingSecret: ""
+
+# Values for the chart-managed Secret. Empty values are omitted.
+# sessionSecret / postgresPassword are generated when empty (and the
+# generated value is reused on upgrade).
+secrets:
+  sessionSecret: ""
+  postgresPassword: ""
+  smtpPassword: ""
+  stripeSecretKey: ""
+  stripeWebhookSecret: ""
+  s3AccessKey: ""
+  s3SecretKey: ""
+
+config:
+  env: prod # prod | production | dev ...
+  baseURL: "" # REQUIRED when env is prod/production, e.g. https://shop.example.com
+  serverPort: 8080
+  cookieSecure: "" # "" = auto (true when ingress.tls is set); or true/false
+  csrfEnabled: true
+  pprofEnabled: false
+  demo: false
+  trustedProxies: "" # comma-separated CIDRs/IPs; empty = app default
+  reservationTTL: 30m
+  reservationSweepInterval: 5m
+  outboxInterval: 1s
+  taxRatePercent: 0
+  freeShippingThreshold: 0 # minor units (cents)
+  defaultCurrency: USD
+  supportedCurrencies: USD
+  fxRates: "" # e.g. "EUR:0.92,GBP:0.79"
+
+postgres:
+  host: "" # required when bundledPostgres.enabled=false
+  port: 5432
+  database: ecommerce
+  user: ecommerce
+  sslMode: disable
+
+bundledPostgres:
+  enabled: true # quick-start database; use an external one for production
+  image:
+    repository: postgres
+    tag: 16-alpine
+    pullPolicy: IfNotPresent
+  persistence:
+    enabled: true
+    size: 8Gi
+    storageClass: ""
+  resources: {}
+
+smtp:
+  host: "" # host:port; empty = emails are only logged
+  username: ""
+  from: no-reply@gocommerce.local
+
+mailhog:
+  enabled: false # quick-start SMTP sink with a web inbox on :8025
+  image:
+    repository: mailhog/mailhog
+    tag: v1.0.1
+    pullPolicy: IfNotPresent
+  resources: {}
+
+storage:
+  backend: disk # disk | s3
+  persistence: # only used when backend=disk
+    enabled: true
+    size: 5Gi
+    storageClass: ""
+    accessMode: ReadWriteOnce
+    existingClaim: ""
+  s3:
+    bucket: ""
+    region: us-east-1
+    endpoint: ""
+    cdnURL: ""
+    forcePathStyle: false
+
+payment:
+  gateway: fakestripe # fakestripe | stripe
+  stripePublishableKey: ""
+
+otel:
+  endpoint: "" # e.g. http://otel-collector:4318 ; empty disables export
+  logsEndpoint: ""
+  insecure: false
+
+migrations:
+  image:
+    repository: bartlomiejklimczak/ecommerce-migrations
+    tag: "" # defaults to .Chart.AppVersion
+    pullPolicy: IfNotPresent
+  resources: {}
+
+seeds:
+  enabled: false # demo catalogue + demo admin/customer accounts (post-install hook)
+  image:
+    repository: bartlomiejklimczak/ecommerce-cli
+    tag: "" # defaults to .Chart.AppVersion
+    pullPolicy: IfNotPresent
