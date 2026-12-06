@@ -17,7 +17,7 @@ Deploys the Go e-commerce storefront and admin on Kubernetes.
 ## Quick start
 
 ```bash
-helm install shop oci://ghcr.io/gbkielbasa/charts/ecommerce \
+helm install shop oci://ghcr.io/golang-app/charts/ecommerce \
   --set config.baseURL=http://localhost:8080 \
   --set seeds.enabled=true \
   --set mailhog.enabled=true
