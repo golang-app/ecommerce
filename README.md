@@ -159,3 +159,21 @@ When Demo Mode is active:
 * Destructive administrative actions (deleting categories, products, or modifying the demo admin password) are safely restricted with informative notices.
 * Order placement and customer notifications are simulated without charging real credit cards or dispatching real external SMTP emails.
 
+## Kubernetes (Helm)
+
+A Helm chart lives in [`deploy/helm/ecommerce`](deploy/helm/ecommerce) and is published to GHCR on every release:
+
+```bash
+helm install shop oci://ghcr.io/golang-app/charts/ecommerce \
+  --set config.baseURL=http://localhost:8080 \
+  --set seeds.enabled=true --set mailhog.enabled=true
+```
+
+Once the pod is ready, forward the port:
+
+```bash
+kubectl port-forward svc/shop-ecommerce 8080:80
+```
+
+See the [chart README](deploy/helm/ecommerce/README.md) for production settings.
+

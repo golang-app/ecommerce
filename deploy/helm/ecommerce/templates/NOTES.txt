@@ -1,0 +1,22 @@
+{{ include "ecommerce.fullname" . }} is deploying (version {{ .Chart.AppVersion }}).
+{{- if .Values.ingress.enabled }}
+{{- range .Values.ingress.hosts }}
+
+Storefront: http{{ if $.Values.ingress.tls }}s{{ end }}://{{ .host }}
+{{- end }}
+{{- else }}
+
+Reach the storefront locally:
+  kubectl --namespace {{ .Release.Namespace }} port-forward svc/{{ include "ecommerce.fullname" . }} 8080:{{ .Values.service.port }}
+  open http://localhost:8080   (set config.baseURL to match)
+{{- end }}
+{{- if .Values.seeds.enabled }}
+
+Demo accounts (from the seeds job): admin@example.com / Admin123!  and  customer@example.com / Customer123!
+Change them before exposing this deployment.
+{{- end }}
+{{- if .Values.mailhog.enabled }}
+
+Captured emails:
+  kubectl --namespace {{ .Release.Namespace }} port-forward svc/{{ include "ecommerce.mailhogName" . }} 8025:8025
+{{- end }}

@@ -16,19 +16,19 @@ type config struct {
 	// StorageBackend selects the image storage provider: "disk" (default) or "s3".
 	StorageBackend string `conf:"default:disk,STORAGE_BACKEND"`
 	// S3Bucket is the target cloud object storage bucket for uploaded images.
-	S3Bucket string `conf:"STORAGE_S3_BUCKET"`
+	S3Bucket string `conf:"env:STORAGE_S3_BUCKET"`
 	// S3Region is the cloud region for the object storage bucket (e.g. us-east-1).
-	S3Region string `conf:"default:us-east-1,STORAGE_S3_REGION"`
+	S3Region string `conf:"default:us-east-1,env:STORAGE_S3_REGION"`
 	// S3Endpoint is an optional custom endpoint (for MinIO, Cloudflare R2, LocalStack).
-	S3Endpoint string `conf:"STORAGE_S3_ENDPOINT"`
+	S3Endpoint string `conf:"env:STORAGE_S3_ENDPOINT"`
 	// S3AccessKey is the access key ID for object storage authentication.
-	S3AccessKey string `conf:"STORAGE_S3_ACCESS_KEY"`
+	S3AccessKey string `conf:"env:STORAGE_S3_ACCESS_KEY"`
 	// S3SecretKey is the secret access key for object storage authentication.
-	S3SecretKey string `conf:"mask,STORAGE_S3_SECRET_KEY"`
+	S3SecretKey string `conf:"mask,env:STORAGE_S3_SECRET_KEY"`
 	// S3CDNURL is the public CDN base URL used to serve images (e.g. https://cdn.example.com).
-	S3CDNURL string `conf:"STORAGE_S3_CDN_URL"`
+	S3CDNURL string `conf:"env:STORAGE_S3_CDN_URL"`
 	// S3ForcePathStyle enables path-style S3 URLs (e.g. http://endpoint/bucket/key).
-	S3ForcePathStyle bool `conf:"default:false,STORAGE_S3_FORCE_PATH_STYLE"`
+	S3ForcePathStyle bool `conf:"default:false,env:STORAGE_S3_FORCE_PATH_STYLE"`
 	// SessionSecret is the symmetric key gorilla/sessions uses to authenticate
 	// cookies. It MUST be set to a strong random value (32+ bytes from a CSPRNG)
 	// in production via the SESSION_SECRET env var. The default below is a
@@ -51,7 +51,7 @@ type config struct {
 	// It defaults to false — production never wants this on because pprof endpoints
 	// allow unauthenticated heap/CPU profiling and data leakage. Set PPROF_ENABLED=true
 	// only during local debugging or internal diagnostics.
-	PProfEnabled bool `conf:"default:false,PPROF_ENABLED"`
+	PProfEnabled bool `conf:"default:false,env:PPROF_ENABLED"`
 	// AppDemo enables Demo Mode across the storefront and admin panel.
 	// Defaults to false. Set APP_DEMO=true to activate.
 	AppDemo bool `conf:"default:false,APP_DEMO"`

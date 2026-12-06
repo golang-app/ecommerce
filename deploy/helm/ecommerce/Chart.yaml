@@ -1,0 +1,10 @@
+apiVersion: v2
+name: ecommerce
+description: Go e-commerce storefront and admin (web app, migrations, optional Postgres/MailHog)
+type: application
+version: 0.1.0
+appVersion: "0.1.1"
+kubeVersion: ">=1.25.0-0"
+home: https://github.com/golang-app/ecommerce
+sources:
+  - https://github.com/golang-app/ecommerce

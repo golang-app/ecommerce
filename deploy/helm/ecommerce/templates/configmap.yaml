@@ -1,0 +1,68 @@
+{{- include "ecommerce.validate" . -}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "ecommerce.fullname" . }}
+  labels:
+    {{- include "ecommerce.labels" (dict "ctx" . "component" "web") | nindent 4 }}
+data:
+  ENV: {{ .Values.config.env | quote }}
+  SERVER_PORT: {{ .Values.config.serverPort | int | quote }}
+  BASE_URL: {{ include "ecommerce.baseURL" . | quote }}
+  COOKIE_SECURE: {{ include "ecommerce.cookieSecure" . | quote }}
+  CSRF_ENABLED: {{ .Values.config.csrfEnabled | quote }}
+  PPROF_ENABLED: {{ .Values.config.pprofEnabled | quote }}
+  APP_DEMO: {{ .Values.config.demo | quote }}
+  RESERVATION_TTL: {{ .Values.config.reservationTTL | quote }}
+  RESERVATION_SWEEP_INTERVAL: {{ .Values.config.reservationSweepInterval | quote }}
+  OUTBOX_INTERVAL: {{ .Values.config.outboxInterval | quote }}
+  TAX_RATE_PERCENT: {{ .Values.config.taxRatePercent | quote }}
+  FREE_SHIPPING_THRESHOLD: {{ .Values.config.freeShippingThreshold | int64 | quote }}
+  DEFAULT_CURRENCY: {{ .Values.config.defaultCurrency | quote }}
+  SUPPORTED_CURRENCIES: {{ .Values.config.supportedCurrencies | quote }}
+  {{- with .Values.config.fxRates }}
+  FX_RATES: {{ . | quote }}
+  {{- end }}
+  {{- with .Values.config.trustedProxies }}
+  TRUSTED_PROXIES: {{ . | quote }}
+  {{- end }}
+  {{- with (include "ecommerce.postgresHost" .) }}
+  POSTGRES_HOST: {{ . | quote }}
+  {{- end }}
+  POSTGRES_PORT: {{ .Values.postgres.port | int | quote }}
+  POSTGRES_DB: {{ .Values.postgres.database | quote }}
+  POSTGRES_USER: {{ .Values.postgres.user | quote }}
+  POSTGRES_SSL_MODE: {{ .Values.postgres.sslMode | quote }}
+  {{- with (include "ecommerce.smtpHost" .) }}
+  SMTP_HOST: {{ . | quote }}
+  {{- end }}
+  {{- with .Values.smtp.username }}
+  SMTP_USERNAME: {{ . | quote }}
+  {{- end }}
+  {{- with .Values.smtp.from }}
+  MAIL_FROM: {{ . | quote }}
+  {{- end }}
+  STORAGE_BACKEND: {{ .Values.storage.backend | quote }}
+  UPLOADS_DIR: "/uploads"
+  {{- if eq .Values.storage.backend "s3" }}
+  STORAGE_S3_BUCKET: {{ .Values.storage.s3.bucket | quote }}
+  STORAGE_S3_REGION: {{ .Values.storage.s3.region | quote }}
+  STORAGE_S3_FORCE_PATH_STYLE: {{ .Values.storage.s3.forcePathStyle | quote }}
+  {{- with .Values.storage.s3.endpoint }}
+  STORAGE_S3_ENDPOINT: {{ . | quote }}
+  {{- end }}
+  {{- with .Values.storage.s3.cdnURL }}
+  STORAGE_S3_CDN_URL: {{ . | quote }}
+  {{- end }}
+  {{- end }}
+  PAYMENT_GATEWAY: {{ .Values.payment.gateway | quote }}
+  {{- with .Values.payment.stripePublishableKey }}
+  STRIPE_PUBLISHABLE_KEY: {{ . | quote }}
+  {{- end }}
+  {{- with .Values.otel.endpoint }}
+  OTEL_EXPORTER_OTLP_ENDPOINT: {{ . | quote }}
+  OTEL_EXPORTER_OTLP_INSECURE: {{ $.Values.otel.insecure | quote }}
+  {{- end }}
+  {{- with .Values.otel.logsEndpoint }}
+  OTEL_EXPORTER_OTLP_LOGS_ENDPOINT: {{ . | quote }}
+  {{- end }}
