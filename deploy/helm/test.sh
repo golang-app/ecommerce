@@ -48,6 +48,7 @@ assert_has   "session secret generated"              'SESSION_SECRET: ' "${BASE[
 assert_lacks "no empty FX_RATES key"                 'FX_RATES' "${BASE[@]}"
 assert_has   "FX_RATES rendered when set"            'FX_RATES: "EUR:0.92"' "${BASE[@]}" --set config.fxRates=EUR:0.92
 assert_has   "free shipping threshold is an integer" 'FREE_SHIPPING_THRESHOLD: "1000000"' "${BASE[@]}" --set config.freeShippingThreshold=1000000
+assert_lacks "no empty POSTGRES_HOST with external DB and no host" 'POSTGRES_HOST: ""' "${BASE[@]}" --set bundledPostgres.enabled=false
 assert_lacks "existingSecret suppresses Secret"      '^kind: Secret' "${BASE[@]}" --set existingSecret=mine
 assert_has   "existingSecret is referenced"          'name: mine' "${BASE[@]}" --set existingSecret=mine
 assert_has   "migrate initContainer present"         'name: migrate' "${BASE[@]}"
