@@ -48,7 +48,9 @@ assert_has   "session secret generated"              'SESSION_SECRET: ' "${BASE[
 assert_lacks "no empty FX_RATES key"                 'FX_RATES' "${BASE[@]}"
 assert_has   "FX_RATES rendered when set"            'FX_RATES: "EUR:0.92"' "${BASE[@]}" --set config.fxRates=EUR:0.92
 assert_has   "free shipping threshold is an integer" 'FREE_SHIPPING_THRESHOLD: "1000000"' "${BASE[@]}" --set config.freeShippingThreshold=1000000
+# The empty-host case is rejected by the postgres.host guard; this checks the rendered host when external DB is set.
 assert_lacks "no empty POSTGRES_HOST with external DB" 'POSTGRES_HOST: ""' "${BASE[@]}" --set bundledPostgres.enabled=false --set postgres.host=db.example.com
+assert_has   "external DB host is rendered"          'POSTGRES_HOST: "db.example.com"' "${BASE[@]}" --set bundledPostgres.enabled=false --set postgres.host=db.example.com
 assert_lacks "existingSecret suppresses Secret"      '^kind: Secret' "${BASE[@]}" --set existingSecret=mine
 assert_has   "existingSecret is referenced"          'name: mine' "${BASE[@]}" --set existingSecret=mine
 assert_has   "migrate initContainer present"         'name: migrate' "${BASE[@]}"
@@ -101,7 +103,7 @@ assert_has   "seeds job uses the cli image" 'ecommerce-cli:0\.1\.1' "${BASE[@]}"
 
 # --- Task 5: guards and schema --------------------------------------------
 assert_fails "prod requires baseURL"            'config\.baseURL is required' "${BASE[@]}" --set config.env=prod --set config.baseURL=
-assert_has   "dev env does not require baseURL" 'BASE_URL: "http://localhost:8080"' "${BASE[@]}" --set config.env=dev
+assert_has   "dev env does not require baseURL" 'BASE_URL: "http://localhost:8080"' --set config.env=dev
 assert_fails "external DB requires host"        'postgres\.host is required' "${BASE[@]}" --set bundledPostgres.enabled=false
 assert_fails "s3 requires bucket"               'storage\.s3\.bucket is required' "${BASE[@]}" --set storage.backend=s3
 assert_fails "stripe in prod requires keys"     'stripeSecretKey and secrets\.stripeWebhookSecret' "${BASE[@]}" --set payment.gateway=stripe
@@ -109,6 +111,7 @@ assert_has   "stripe in prod ok with existingSecret" 'PAYMENT_GATEWAY: "stripe"'
 assert_has   "stripe in prod ok with keys"      'PAYMENT_GATEWAY: "stripe"' "${BASE[@]}" --set payment.gateway=stripe --set secrets.stripeSecretKey=sk --set secrets.stripeWebhookSecret=wh
 assert_fails "seeds need sslmode disable"       'seeds\.enabled requires postgres\.sslMode=disable' "${BASE[@]}" "${EXT[@]}" --set seeds.enabled=true --set postgres.sslMode=require
 assert_fails "multi replica needs RWX or s3"    'replicaCount > 1' "${BASE[@]}" --set replicaCount=2
+assert_has   "multi replica ok with RWX"        'replicas: 2' "${BASE[@]}" --set replicaCount=2 --set storage.persistence.accessMode=ReadWriteMany
 assert_has   "multi replica ok with s3"         'replicas: 2' "${BASE[@]}" --set replicaCount=2 --set storage.backend=s3 --set storage.s3.bucket=b
 assert_fails "schema rejects bad storage backend" 'storage.backend' "${BASE[@]}" --set storage.backend=ftp
 assert_fails "schema rejects bad gateway"       'payment.gateway' "${BASE[@]}" --set payment.gateway=paypal
