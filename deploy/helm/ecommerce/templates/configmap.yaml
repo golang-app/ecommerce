@@ -39,7 +39,9 @@ data:
   {{- with .Values.smtp.username }}
   SMTP_USERNAME: {{ . | quote }}
   {{- end }}
-  MAIL_FROM: {{ .Values.smtp.from | quote }}
+  {{- with .Values.smtp.from }}
+  MAIL_FROM: {{ . | quote }}
+  {{- end }}
   STORAGE_BACKEND: {{ .Values.storage.backend | quote }}
   UPLOADS_DIR: "/uploads"
   {{- if eq .Values.storage.backend "s3" }}

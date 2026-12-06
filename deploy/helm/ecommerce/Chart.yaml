@@ -5,6 +5,6 @@ type: application
 version: 0.1.0
 appVersion: "0.1.1"
 kubeVersion: ">=1.25.0-0"
-home: https://github.com/bkielbasa/go-ecommerce
+home: https://github.com/golang-app/ecommerce
 sources:
-  - https://github.com/bkielbasa/go-ecommerce
+  - https://github.com/golang-app/ecommerce

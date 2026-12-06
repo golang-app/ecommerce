@@ -55,6 +55,7 @@ Override with `image.tag`, `migrations.image.tag`, `seeds.image.tag`.
 
 - The seeds Job connects without TLS (`sslmode=disable`).
 - Observability (OTel collector, Jaeger, Loki, Prometheus, Grafana) is not bundled; point `otel.endpoint` at your own collector.
+- Uninstalling and reinstalling while keeping the bundled Postgres PVC (e.g. `helm uninstall` leaves PVCs) regenerates the chart Secret, so the new generated password will not match the retained database. Delete the PVC (`kubectl delete pvc -l app.kubernetes.io/instance=<release>`) or set `secrets.postgresPassword` explicitly before reinstalling.
 
 ## Values
 

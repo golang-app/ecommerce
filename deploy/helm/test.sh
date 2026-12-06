@@ -58,7 +58,7 @@ assert_has   "migrations image defaults to appVersion" 'ecommerce-migrations:0\.
 assert_has   "Service renders"                       '^kind: Service' "${BASE[@]}"
 assert_has   "ServiceAccount renders"                '^kind: ServiceAccount' "${BASE[@]}"
 
-    # --- Task 2: ingress and uploads -----------------------------------------
+# --- Task 2: ingress and uploads -----------------------------------------
 TLS=(--set ingress.enabled=true --set 'ingress.tls[0].secretName=shop-tls' --set 'ingress.tls[0].hosts[0]=shop.example.com')
 assert_lacks "no Ingress by default"            '^kind: Ingress' "${BASE[@]}"
 assert_has   "Ingress when enabled"             '^kind: Ingress' "${BASE[@]}" --set ingress.enabled=true
@@ -78,6 +78,7 @@ assert_has   "S3 env rendered"                  'STORAGE_S3_BUCKET: "b"' "${BASE
 
 # --- Task 3: bundled Postgres ---------------------------------------------
 EXT=(--set bundledPostgres.enabled=false --set postgres.host=db.example.com)
+assert_has   "postgres service is headless"        'clusterIP: None' "${BASE[@]}"
 assert_has   "StatefulSet by default"             '^kind: StatefulSet' "${BASE[@]}"
 assert_has   "POSTGRES_HOST is the bundled svc"   'POSTGRES_HOST: "rel-ecommerce-postgres"' "${BASE[@]}"
 assert_has   "bundled password generated"         'POSTGRES_PASSWORD: ' "${BASE[@]}"
@@ -89,16 +90,21 @@ assert_lacks "no generated pg password with external DB" 'POSTGRES_PASSWORD: ' "
 assert_has   "external pg password from values"   'POSTGRES_PASSWORD: ' "${BASE[@]}" "${EXT[@]}" --set secrets.postgresPassword=s3cret
 assert_has   "sslmode passed through"             'POSTGRES_SSL_MODE: "require"' "${BASE[@]}" "${EXT[@]}" --set postgres.sslMode=require
 
-    # --- Task 4: mailhog and seeds --------------------------------------------
+# --- Task 4: mailhog and seeds --------------------------------------------
 assert_lacks "no mailhog by default"        'mailhog/mailhog' "${BASE[@]}"
 assert_has   "mailhog when enabled"         'image: "mailhog/mailhog:v1\.0\.1"' "${BASE[@]}" --set mailhog.enabled=true
 assert_has   "SMTP_HOST points at mailhog"  'SMTP_HOST: "rel-ecommerce-mailhog:1025"' "${BASE[@]}" --set mailhog.enabled=true
 assert_has   "explicit smtp.host wins"      'SMTP_HOST: "smtp.example.com:587"' "${BASE[@]}" --set mailhog.enabled=true --set smtp.host=smtp.example.com:587
 assert_lacks "no SMTP_HOST by default"      'SMTP_HOST' "${BASE[@]}"
+assert_lacks "no empty MAIL_FROM"           'MAIL_FROM: ""' "${BASE[@]}" --set smtp.from=""
 assert_lacks "no seeds job by default"      '^kind: Job' "${BASE[@]}"
 assert_has   "seeds job when enabled"       '^kind: Job' "${BASE[@]}" --set seeds.enabled=true
 assert_has   "seeds job is a post-install hook" 'helm.sh/hook": post-install|helm.sh/hook: post-install' "${BASE[@]}" --set seeds.enabled=true
-assert_has   "seeds job runs the seeds command" '- seeds' "${BASE[@]}" --set seeds.enabled=true
+if out=$(helm template rel "$CHART" --show-only templates/seeds-job.yaml "${BASE[@]}" --set seeds.enabled=true 2>&1); then
+  if grep -Eq -- '- seeds' <<<"$out"; then pass "seeds job runs the seeds command"; else fail "seeds job runs the seeds command (missing: - seeds)"; fi
+else
+  fail "seeds job runs the seeds command (render failed: $out)"
+fi
 assert_has   "seeds job uses the cli image" 'ecommerce-cli:0\.1\.1' "${BASE[@]}" --set seeds.enabled=true
 
 # --- Task 5: guards and schema --------------------------------------------
@@ -118,7 +124,7 @@ assert_fails "schema rejects bad gateway"       'payment.gateway' "${BASE[@]}" -
 assert_has   "schema accepts cookieSecure true"  'COOKIE_SECURE: "true"' "${BASE[@]}" --set config.cookieSecure=true
 assert_has   "schema accepts cookieSecure false" 'COOKIE_SECURE: "false"' "${BASE[@]}" --set config.cookieSecure=false
 
-    # --- Schema validation of rendered manifests (when kubeconform is available) ---
+# --- Schema validation of rendered manifests (when kubeconform is available) ---
 if command -v kubeconform >/dev/null 2>&1; then
   SCENARIOS=(
     "default|${BASE[*]}"
@@ -129,10 +135,11 @@ if command -v kubeconform >/dev/null 2>&1; then
   for s in "${SCENARIOS[@]}"; do
     name=${s%%|*}; args=${s#*|}
     # shellcheck disable=SC2086
+    set -f
     if helm template rel "$CHART" $args | kubeconform -strict -summary -ignore-missing-schemas >/dev/null; then
-      pass "kubeconform: $name"
+      set +f; pass "kubeconform: $name"
     else
-      fail "kubeconform: $name"
+      set +f; fail "kubeconform: $name"
     fi
   done
 else
