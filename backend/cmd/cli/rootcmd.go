@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"os"
 
+	authadapter "github.com/bkielbasa/go-ecommerce/backend/auth/adapter"
+	authapp "github.com/bkielbasa/go-ecommerce/backend/auth/app"
 	"github.com/bkielbasa/go-ecommerce/backend/productcatalog/adapter"
 	"github.com/bkielbasa/go-ecommerce/backend/productcatalog/app"
 	"github.com/spf13/cobra"
@@ -27,6 +29,10 @@ func Execute(db *sql.DB) {
 	appServ := app.NewProductService(storage).WithSearchIndexer(app.NoopSearchIndexer)
 	rootCmd.AddCommand(newProductCatalogCmd(appServ))
 	rootCmd.AddCommand(newSeedsCmd(appServ, db))
+	rootCmd.AddCommand(newCreateAdminCmd(authapp.NewAdminAuth(
+		authadapter.NewPostgresAdminStorage(db),
+		authadapter.NewPostgresAdminSessionStorage(db),
+	)))
 	rootCmd.AddCommand(newReindexCmd(db))
 	rootCmd.AddCommand(newRebuildReadModelsCmd(db))
 	rootCmd.AddCommand(newEventsCmd())
