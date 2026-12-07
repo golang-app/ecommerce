@@ -124,13 +124,32 @@ assert_fails "schema rejects bad gateway"       'payment.gateway' "${BASE[@]}" -
 assert_has   "schema accepts cookieSecure true"  'COOKIE_SECURE: "true"' "${BASE[@]}" --set config.cookieSecure=true
 assert_has   "schema accepts cookieSecure false" 'COOKIE_SECURE: "false"' "${BASE[@]}" --set config.cookieSecure=false
 
+# --- Admin account job ------------------------------------------------------
+ADMIN=(--set admin.create=true --set admin.email=ops@example.com --set secrets.adminPassword=S3cret-passphrase)
+assert_lacks "no admin job by default"          'create-admin' "${BASE[@]}"
+assert_has   "admin job when enabled"           '^kind: Job' "${BASE[@]}" "${ADMIN[@]}"
+if out=$(helm template rel "$CHART" --show-only templates/admin-job.yaml "${BASE[@]}" "${ADMIN[@]}" 2>&1); then
+  for want in 'post-install' '- create-admin' '- "--email=ops@example.com"' 'ecommerce-cli:0\.1\.1'; do
+    if grep -Eq -- "$want" <<<"$out"; then pass "admin job contains: $want"; else fail "admin job contains: $want"; fi
+  done
+  if grep -Eq -- 'S3cret-passphrase' <<<"$out"; then fail "admin job must not embed the password"; else pass "admin job does not embed the password"; fi
+else
+  fail "admin job renders (render failed: $out)"
+fi
+assert_has   "admin password lands in the Secret" 'ADMIN_PASSWORD: ' "${BASE[@]}" "${ADMIN[@]}"
+assert_lacks "no ADMIN_PASSWORD key unless set"   'ADMIN_PASSWORD' "${BASE[@]}"
+assert_fails "admin.create requires an email"     'admin\.email is required' "${BASE[@]}" --set admin.create=true --set secrets.adminPassword=x
+assert_fails "admin.create requires a password"   'secrets\.adminPassword' "${BASE[@]}" --set admin.create=true --set admin.email=ops@example.com
+assert_has   "admin.create ok with existingSecret" '^kind: Job' "${BASE[@]}" --set admin.create=true --set admin.email=ops@example.com --set existingSecret=mine
+assert_fails "admin job needs sslmode disable"    'admin\.create requires postgres\.sslMode=disable' "${BASE[@]}" "${EXT[@]}" "${ADMIN[@]}" --set postgres.sslMode=require
+
 # --- Schema validation of rendered manifests (when kubeconform is available) ---
 if command -v kubeconform >/dev/null 2>&1; then
   SCENARIOS=(
     "default|${BASE[*]}"
     "external-db-s3|${BASE[*]} --set bundledPostgres.enabled=false --set postgres.host=db --set storage.backend=s3 --set storage.s3.bucket=b"
     "ingress-tls|${BASE[*]} --set ingress.enabled=true --set ingress.tls[0].secretName=t --set ingress.tls[0].hosts[0]=shop.example.com"
-    "everything|${BASE[*]} --set mailhog.enabled=true --set seeds.enabled=true --set ingress.enabled=true"
+    "everything|${BASE[*]} --set mailhog.enabled=true --set seeds.enabled=true --set ingress.enabled=true --set admin.create=true --set admin.email=ops@example.com --set secrets.adminPassword=x"
   )
   for s in "${SCENARIOS[@]}"; do
     name=${s%%|*}; args=${s#*|}

@@ -47,7 +47,8 @@ ingress:
 
 # Name of a pre-existing Secret holding the keys listed in `secrets` below
 # (SESSION_SECRET, POSTGRES_PASSWORD, SMTP_PASSWORD, STRIPE_SECRET_KEY,
-# STRIPE_WEBHOOK_SECRET, STORAGE_S3_ACCESS_KEY, STORAGE_S3_SECRET_KEY).
+# STRIPE_WEBHOOK_SECRET, STORAGE_S3_ACCESS_KEY, STORAGE_S3_SECRET_KEY, and
+# ADMIN_PASSWORD when admin.create is used).
 # When set, the chart does not create its own Secret.
 existingSecret: ""
 
@@ -62,6 +63,7 @@ secrets:
   stripeWebhookSecret: ""
   s3AccessKey: ""
   s3SecretKey: ""
+  adminPassword: "" # initial password for admin.create
 
 config:
   env: prod # prod | production | dev ...
@@ -146,7 +148,18 @@ migrations:
 
 seeds:
   enabled: false # demo catalogue + demo admin/customer accounts (post-install hook)
+  # This CLI image is also used by the admin Job below.
   image:
     repository: bartlomiejklimczak/ecommerce-cli
     tag: "" # defaults to .Chart.AppVersion
     pullPolicy: IfNotPresent
+
+# Creates an admin account for /admin without loading demo data. Runs once,
+# as a post-install hook (it does not run on upgrade, because re-running it
+# would reset the password). The password comes from secrets.adminPassword or
+# the ADMIN_PASSWORD key of existingSecret. The admin must change the password
+# on first login. To create or reset an admin later, run the CLI image's
+# `create-admin` command yourself (see the chart README).
+admin:
+  create: false
+  email: ""
