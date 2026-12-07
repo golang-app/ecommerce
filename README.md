@@ -145,6 +145,18 @@ docker-compose up
 
 You'll have to wait some time to download all dependencies and build everything but after it, everything should be up and running.
 
+### Create an admin user
+
+There is no admin account until you create one. Without [Demo Mode](#demo-mode) or the demo seeds, create your own with the CLI's `create-admin` command. The password is read from `ADMIN_PASSWORD` (preferred, it stays out of `ps` and shell history) or `--password`:
+
+```sh
+docker compose run --rm -e ADMIN_PASSWORD='a-strong-passphrase' seeds create-admin --email you@example.com
+```
+
+Sign in at `/admin`; you'll be asked to change the password on first login. Running the command again for the same email resets that admin's password. (The `seeds` command also creates a demo admin, `admin@example.com`, but it additionally loads the demo catalogue and clears existing product and cart data.)
+
+For Kubernetes, see [Create an admin user](deploy/helm/ecommerce/README.md#create-an-admin-user) in the chart README.
+
 ### Demo Mode
 
 You can run GoCommerce in interactive **Demo Mode** by setting the environment variable:
