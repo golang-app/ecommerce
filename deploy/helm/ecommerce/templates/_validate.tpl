@@ -17,6 +17,17 @@
 {{- if and .Values.seeds.enabled (ne .Values.postgres.sslMode "disable") }}
 {{- fail "seeds.enabled requires postgres.sslMode=disable (the CLI image connects without TLS)" }}
 {{- end }}
+{{- if .Values.admin.create }}
+{{- if not .Values.admin.email }}
+{{- fail "admin.email is required when admin.create=true" }}
+{{- end }}
+{{- if and (not .Values.secrets.adminPassword) (not .Values.existingSecret) }}
+{{- fail "admin.create=true requires secrets.adminPassword (or an ADMIN_PASSWORD key in existingSecret)" }}
+{{- end }}
+{{- if ne .Values.postgres.sslMode "disable" }}
+{{- fail "admin.create requires postgres.sslMode=disable (the CLI image connects without TLS)" }}
+{{- end }}
+{{- end }}
 {{- if and (gt (int .Values.replicaCount) 1) (include "ecommerce.persistUploads" .) (eq .Values.storage.persistence.accessMode "ReadWriteOnce") }}
 {{- fail "replicaCount > 1 with disk storage needs storage.persistence.accessMode=ReadWriteMany, or use storage.backend=s3" }}
 {{- end }}

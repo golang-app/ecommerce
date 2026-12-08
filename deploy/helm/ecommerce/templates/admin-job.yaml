@@ -1,0 +1,34 @@
+{{- if .Values.admin.create }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "ecommerce.fullname" . }}-create-admin
+  labels:
+    {{- include "ecommerce.labels" (dict "ctx" . "component" "create-admin") | nindent 4 }}
+  annotations:
+    "helm.sh/hook": post-install
+    "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
+spec:
+  backoffLimit: 10 # migrations may still be running on first start; retry
+  template:
+    metadata:
+      labels:
+        {{- include "ecommerce.selectorLabels" (dict "ctx" . "component" "create-admin") | nindent 8 }}
+    spec:
+      restartPolicy: OnFailure
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: create-admin
+          image: {{ include "ecommerce.cliImage" . | quote }}
+          imagePullPolicy: {{ .Values.seeds.image.pullPolicy }}
+          args:
+            - create-admin
+            - {{ printf "--email=%s" .Values.admin.email | quote }}
+          # ADMIN_PASSWORD (and the POSTGRES_* settings) come from the chart's
+          # ConfigMap/Secret, so the password never appears in this manifest.
+          envFrom:
+            {{- include "ecommerce.envFrom" . | nindent 12 }}
+{{- end }}
